@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Tableau de bord — Prospection Stage{% endblock %}
+
+{% block content %}
+<h1>Tableau de bord</h1>
+
+{% if request.query_params.get("flash") %}
+<div class="flash">{{ request.query_params.get("flash") }}</div>
+{% endif %}
+
+{# --- Alerte CV PDF obligatoire (chemin resolu comme dans mail/sender.py) --- #}
+{% if cv is defined and cv and not cv.ok %}
+<div class="alert-cv">
+    ⚠ <strong>CV PDF obligatoire manquant</strong> — {{ cv.message }}.
+    <div class="small dim">Les envois reels sont bloques par <code class="mono">mail/sender.py</code> tant que le CV n est pas en place (dry-run seul fonctionne).</div>
+</div>
+{% endif %}
+
+{# --- Compteurs par statut --- #}
+<h2>Prospects par statut</h2>
+<div class="grid">
+    {% for statut in statuts_valides %}
+    {% set count = counts.get(statut, 0) %}
+    <div class="card">
+        <h3>{{ statut }}</h3>
+        <div class="value">{{ count }}</div>
+    </div>
+    {% endfor %}
+</div>
+
+{# --- Indicateurs clés --- #}
+<h2>Indicateurs</h2>
+<div class="grid">
+    <div class="card">
+        <h3>Total prospects</h3>
+        <div class="value">{{ total }}</div>
+    </div>
+    <div class="card">
+        <h3>Taux de qualification</h3>
+        <div class="value">{{ taux }}%</div>
+        <p class="dim small">(QUALIFIE + A_ENVOYER + ENVOYE + RELANCE + REPONDU) / total</p>
+    </div>
+    <div class="card">
+        <h3>Quota SMTP du jour</h3>
+        <div class="value">{{ quota.count }} / {{ quota.quota_max }}</div>
+        <p class="dim small">{{ quota_restant }} restants</p>
+        <div class="quota-bar">
+            {% set pct = (quota.count / quota.quota_max * 100) if quota.quota_max > 0 else 0 %}
+            <div class="quota-bar-fill {% if pct >= 100 %}full{% elif pct >= 80 %}warn{% endif %}" style="width: {{ pct }}%"></div>
+        </div>
+    </div>
+    <div class="card">
+        <h3>Relances J+{{ delai_jours }} à venir</h3>
+        <div class="value">{{ relances|length }}</div>
+        <p class="dim small">Prospects ENVOYE éligibles (sans relance, > {{ delai_jours }} jours)</p>
+    </div>
+</div>
+
+{# --- Relances J+7 à venir --- #}
+<h2>Relances J+{{ delai_jours }} à venir</h2>
+{% if relances %}
+<table>
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Entreprise</th>
+            <th>Email</th>
+            <th>Dernier envoi</th>
+            <th>Sujet</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for r in relances %}
+        <tr>
+            <td class="mono">#{{ r.prospect_id }}</td>
+            <td>{{ r.entreprise_nom }}</td>
+            <td class="dim">{{ r.email_contact or '—' }}</td>
+            <td class="dim small">{{ r.envoi_sent_at[:16] if r.envoi_sent_at else '—' }}</td>
+            <td class="small">{{ (r.envoi_sujet or '—')[:60] }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="empty">Aucune relance à venir. Tous les prospects ENVOYE ont reçu une réponse ou une relance.</p>
+{% endif %}
+
+{# --- Derniers envois --- #}
+<h2>Derniers envois (10)</h2>
+{% if derniers_envois %}
+<table>
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Entreprise</th>
+            <th>Email</th>
+            <th>Sujet</th>
+            <th>Statut</th>
+            <th>Date</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for e in derniers_envois %}
+        <tr>
+            <td class="mono">#{{ e.prospect_id }}</td>
+            <td>{{ e.entreprise_nom }}</td>
+            <td class="dim">{{ e.email_contact or '—' }}</td>
+            <td class="small">{{ (e.sujet or '—')[:50] }}</td>
+            <td><span class="statut-badge statut-{{ e.statut }}">{{ e.statut }}</span></td>
+            <td class="dim small">{{ e.sent_at[:16] if e.sent_at else '—' }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="empty">Aucun envoi enregistré pour le moment.</p>
+{% endif %}
+{% endblock %}

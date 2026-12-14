@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}Revue des prospects — Prospection Stage{% endblock %}
+
+{% block content %}
+<h1>Revue des prospects qualifiés</h1>
+
+{% set flash = request.query_params.get("flash") %}
+{% if flash %}
+    {% if flash.startswith("validation-en-masse") %}
+        {% set nb_valides = request.query_params.get("n") or "0" %}
+        <div class="flash">✓ Validation en masse : {{ nb_valides }} prospect(s) QUALIFIE passé(s) en A_ENVOYER.</div>
+    {% else %}
+        <div class="flash">✓ Prospect {{ flash }} avec succès.</div>
+    {% endif %}
+{% endif %}
+
+{# --- Alerte CV PDF obligatoire (chemin resolu comme dans mail/sender.py) --- #}
+{% if cv is defined and cv and not cv.ok %}
+<div class="alert-cv">
+    ⚠ <strong>CV PDF obligatoire manquant</strong> — {{ cv.message }}.
+    <div class="small dim">Aucun envoi ne passera en reel tant que le CV n est pas en place : valider un prospect le met en A_ENVOYER mais l envoi restera bloque (BLOQUE_CV).</div>
+</div>
+{% endif %}
+
+<p class="dim">{{ nb_qualifie }} prospect(s) en attente de validation (statut <strong>QUALIFIE</strong>).</p>
+
+{% if prospects %}
+<div class="btn-group">
+    <button type="button" id="btn-batch-validate" class="btn btn-primary" data-min-score="75">Valider tous les scores &gt;= 75</button>
+    <span id="batch-resultat" class="flash" style="display: none;"></span>
+</div>
+{% endif %}
+
+{% if not prospects %}
+<div class="empty">
+    <p>Aucun prospect à valider. Tous les prospects qualifiés ont été traités.</p>
+    <p class="small">Lancez <code class="mono">python -m prospection.llm.qualify --limit 10</code> pour qualifier de nouveaux prospects.</p>
+</div>
+{% else %}
+{% for p in prospects %}
+{# E-mail absent : flag serveur (email_manquant) OU controle local robuste. #}
+{% set email_brut = p.email_contact | default('', true) %}
+{% set email_manquant = (p.email_manquant | default(false)) or not (email_brut ~ '') | trim %}
+<div class="prospect-card">
+    <div class="header">
+        <div>
+            <h2 style="margin-bottom: 0.25rem;">{{ p.nom }}</h2>
+            <span class="dim small">#{{ p.prospect_id }} · {{ p.ville }}{% if p.code_postal %} ({{ p.code_postal }}){% endif %}</span>
+        </div>
+        <span style="display: inline-flex; gap: 0.5rem; align-items: center;">
+            {% if email_manquant %}
+            <span class="statut-badge" style="background: rgba(220, 38, 38, 0.15); color: #dc2626; border: 1px solid #dc2626;" title="Aucune adresse e-mail : la validation vers A_ENVOYER est bloquee cote serveur.">✗ E-mail manquant</span>
+            {% endif %}
+            {# T11 : alignement e-mail / domaine du site (garde T1 de mail/sender.py, import croise). #}
+            {% set dom = p.aligne_domaine %}
+            {% if dom and dom.applicable %}
+                {% if dom.aligne %}
+            <span class="statut-badge badge-domaine-ok" style="background: rgba(22, 163, 74, 0.15); color: #16a34a; border: 1px solid #16a34a;" title="{{ dom.motif }}">✓ Domaine aligné</span>
+                {% else %}
+            <span class="statut-badge badge-domaine-alerte" style="background: rgba(217, 119, 6, 0.15); color: #d97706; border: 1px solid #d97706;" title="{{ dom.motif }}">⚠ {{ dom.motif }}</span>
+                {% endif %}
+            {% endif %}
+            <span class="statut-badge statut-QUALIFIE">QUALIFIE</span>
+        </span>
+    </div>
+
+    <div class="meta">
+        <div>
+            <div class="label">Email</div>
+            <div class="val">{% if email_manquant %}<span style="color: #dc2626;">(aucun e-mail)</span>{% else %}{{ p.email_contact }}{% endif %}</div>
+        </div>
+        <div>
+            <div class="label">Score</div>
+            <div class="val">{{ p.score }}/100</div>
+        </div>
+        <div>
+            <div class="label">Site</div>
+            <div class="val small">{{ p.site_url or '—' }}</div>
+        </div>
+        <div>
+            <div class="label">Modèle LLM</div>
+            <div class="val small">{{ p.model }}</div>
+        </div>
+        <div>
+            <div class="label">Qualifié le</div>
+            <div class="val small">{{ p.qualified_at[:16] if p.qualified_at else '—' }}</div>
+        </div>
+    </div>
+
+    <div class="meta">
+        <div>
+            <div class="label">Besoin détecté</div>
+            <div class="val">{{ p.besoin_detecte }}</div>
+        </div>
+    </div>
+    {% if p.rationale %}
+    <div>
+        <div class="label">Rationale</div>
+        <div class="val dim small">{{ p.rationale }}</div>
+    </div>
+    {% endif %}
+
+    <form method="POST" action="/review/{{ p.prospect_id }}">
+        <label for="objet-{{ p.prospect_id }}">Objet de l'email</label>
+        <input type="text" id="objet-{{ p.prospect_id }}" name="objet" value="{{ p.objet }}" placeholder="Objet de l'email">
+
+        <label for="corps-{{ p.prospect_id }}">Corps de l'email</label>
+        <textarea id="corps-{{ p.prospect_id }}" name="corps_mail" placeholder="Corps de l'email">{{ p.corps_mail }}</textarea>
+
+        <div class="btn-group">
+            {% if email_manquant %}
+            <button type="submit" name="action" value="valider" class="btn-primary" disabled
+                    style="opacity: 0.45; cursor: not-allowed;"
+                    title="E-mail manquant : transition vers A_ENVOYER impossible.">
+                ✓ Valider (→ A_ENVOYER)
+            </button>
+            <button type="submit" name="action" value="editer_valider" class="btn-secondary" disabled
+                    style="opacity: 0.45; cursor: not-allowed;"
+                    title="E-mail manquant : transition vers A_ENVOYER impossible.">
+                ✎ Enregistrer &amp; Valider
+            </button>
+            {% else %}
+            <button type="submit" name="action" value="valider" class="btn-primary" onclick="return confirm('Valider ce prospect (→ A_ENVOYER) ?');">
+                ✓ Valider (→ A_ENVOYER)
+            </button>
+            <button type="submit" name="action" value="editer_valider" class="btn-secondary" onclick="return confirm('Enregistrer les modifications ET valider (→ A_ENVOYER) ?');">
+                ✎ Enregistrer &amp; Valider
+            </button>
+            {% endif %}
+            <button type="submit" name="action" value="refuser" class="btn-danger" onclick="return confirm('Refuser ce prospect (→ REFUSE) ?');">
+                ✗ Refuser (→ REFUSE)
+            </button>
+        </div>
+        {% if email_manquant %}
+        <p class="dim small" style="margin-top: 0.5rem;">⚠ E-mail manquant — validation desactivee sur cette carte (le serveur refuse egalement A_ENVOYER). Utilise « Refuser » ou ajoute l'adresse via le crawl.</p>
+        {% endif %}
+        {% if not p.qualif_id %}
+        <p class="dim small" style="margin-top: 0.5rem;">⚠ Aucune qualification associée — l'édition de l'objet/corps ne sera pas sauvegardée.</p>
+        {% endif %}
+    </form>
+</div>
+{% endfor %}
+{% endif %}
+
+<script>
+(async function () {
+    const bouton = document.getElementById("btn-batch-validate");
+    const zone = document.getElementById("batch-resultat");
+    if (!bouton || !zone) return;
+    const libelleOriginal = bouton.textContent;
+
+    function rendreBoutonDisponible() {
+        bouton.disabled = false;
+        bouton.textContent = libelleOriginal;
+    }
+
+    function afficherErreur(message) {
+        zone.textContent = message;
+        zone.classList.add("flash-error");
+        zone.style.display = "inline-block";
+    }
+
+    bouton.addEventListener("click", async function () {
+        const minScore = bouton.dataset.minScore || "75";
+        const ok = confirm(
+            "Valider en masse tous les prospects QUALIFIE dont le score est >= "
+            + minScore + " (transition QUALIFIE -> A_ENVOYER) ?\n\n"
+            + "Les comptes proteg\u00e9s KORALIX et NIMBUS.FR sont exclus automatiquement.\n"
+            + "Les prospects sans adresse e-mail ne peuvent pas etre valides."
+        );
+        if (!ok) return;
+
+        bouton.disabled = true;
+        bouton.textContent = "Validation...";
+        try {
+            const resp = await fetch("/review/batch-validate", {
+                method: "POST",
+                headers: {"Content-Type": "application/x-www-form-urlencoded"},
+                body: new URLSearchParams({min_score: minScore, limit: "50"}),
+            });
+            if (!resp.ok) {
+                let message = "Erreur " + resp.status + " lors de la validation en masse.";
+                try {
+                    const corps = await resp.json();
+                    if (corps && corps.detail) message = String(corps.detail);
+                } catch (e) { /* pas de d\u00e9tail JSON */ }
+                afficherErreur(message);
+                rendreBoutonDisponible();
+                return;
+            }
+            const data = await resp.json();
+            const nb = (data.valides || []).length;
+            if (nb === 0) {
+                // Pas de lien "validation-en-masse-0" : message propre en ligne,
+                // sans rechargement ni flash illisible dans l'URL.
+                zone.textContent =
+                    "Aucun prospect validé en masse : aucun QUALIFIE avec score >= " +
+                    (data.min_score || minScore) +
+                    " (comptes protégés exclus).";
+                zone.classList.remove("flash-error");
+                zone.style.display = "inline-block";
+                rendreBoutonDisponible();
+                return;
+            }
+            window.location.href = "/review?flash=validation-en-masse&n=" + nb;
+        } catch (e) {
+            afficherErreur("Erreur r\u00e9seau lors de la validation en masse.");
+            rendreBoutonDisponible();
+        }
+    });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Prospection Stage{% endblock %}</title>
+    <style>
+        :root {
+            --bg: #0f1117;
+            --bg-card: #1a1d27;
+            --bg-input: #252937;
+            --border: #2e3344;
+            --text: #e4e6eb;
+            --text-dim: #8b90a0;
+            --accent: #5b9bf5;
+            --accent-hover: #7ab0ff;
+            --green: #4caf50;
+            --red: #f44336;
+            --yellow: #ffc107;
+            --orange: #ff9800;
+            --cyan: #00bcd4;
+            --magenta: #e040fb;
+            --radius: 8px;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+        nav {
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            padding: 0.75rem 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+            flex-wrap: wrap;
+        }
+        nav .brand {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--accent);
+        }
+        nav a {
+            color: var(--text-dim);
+            text-decoration: none;
+            padding: 0.3rem 0.7rem;
+            border-radius: var(--radius);
+            transition: color 0.15s, background 0.15s;
+        }
+        nav a:hover, nav a.active {
+            color: var(--text);
+            background: var(--bg-input);
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 1.5rem;
+        }
+        h1 { font-size: 1.5rem; margin-bottom: 1rem; }
+        h2 { font-size: 1.2rem; margin-bottom: 0.75rem; color: var(--accent); }
+        h3 { font-size: 1.05rem; margin-bottom: 0.5rem; }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1rem;
+        }
+        .card h3 { color: var(--text-dim); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; }
+        .card .value { font-size: 1.8rem; font-weight: 700; margin-top: 0.25rem; }
+        .statut-badge {
+            display: inline-block;
+            padding: 0.15rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .statut-NOUVEAU { background: #2a2d3a; color: #b0b4c0; }
+        .statut-A_CRAWLER { background: #3d3520; color: var(--yellow); }
+        .statut-CRAWLE { background: #1e3a5f; color: var(--cyan); }
+        .statut-A_QUALIFIER { background: #3d3520; color: var(--yellow); }
+        .statut-QUALIFIE { background: #1b3a1b; color: var(--green); }
+        .statut-A_ENVOYER { background: #1e3a5f; color: var(--accent); }
+        .statut-ENVOYE { background: #1b3a5f; color: var(--accent); }
+        .statut-RELANCE { background: #3a1b3a; color: var(--magenta); }
+        .statut-REPONDU { background: #1b3a1b; color: var(--green); }
+        .statut-REFUSE { background: #2a2a2a; color: var(--text-dim); }
+        .statut-BOUNCE { background: #3a1b1b; color: var(--red); }
+        .statut-ERREUR_MX { background: #3a1b1b; color: var(--red); }
+        .statut-ERREUR_CRAWL { background: #3a1b1b; color: var(--red); }
+        .statut-ERREUR_LLM { background: #3a1b1b; color: var(--red); }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 1rem;
+        }
+        th, td {
+            text-align: left;
+            padding: 0.5rem 0.75rem;
+            border-bottom: 1px solid var(--border);
+        }
+        th { color: var(--text-dim); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; }
+        tr:hover { background: var(--bg-input); }
+        .prospect-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1.25rem;
+            margin-bottom: 1.5rem;
+        }
+        .prospect-card .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        .prospect-card .meta {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        .prospect-card .meta .label { color: var(--text-dim); font-size: 0.8rem; }
+        .prospect-card .meta .val { color: var(--text); }
+        label { display: block; color: var(--text-dim); font-size: 0.85rem; margin-bottom: 0.25rem; margin-top: 0.5rem; }
+        input[type="text"], textarea, select {
+            width: 100%;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            color: var(--text);
+            border-radius: var(--radius);
+            padding: 0.5rem 0.75rem;
+            font-size: 0.9rem;
+            font-family: inherit;
+        }
+        input[type="text"]:focus, textarea:focus, select:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+        textarea { resize: vertical; min-height: 120px; }
+        .btn-group { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
+        button, .btn {
+            display: inline-block;
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: var(--radius);
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background 0.15s, opacity 0.15s;
+        }
+        .btn-primary { background: var(--green); color: #fff; }
+        .btn-primary:hover { background: #5cbf60; }
+        .btn-secondary { background: var(--accent); color: #fff; }
+        .btn-secondary:hover { background: var(--accent-hover); }
+        .btn-danger { background: var(--red); color: #fff; }
+        .btn-danger:hover { background: #f6685e; }
+        .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+        .btn-outline:hover { background: var(--bg-input); }
+        .flash {
+            background: #1b3a1b;
+            border: 1px solid var(--green);
+            color: var(--green);
+            padding: 0.75rem 1rem;
+            border-radius: var(--radius);
+            margin-bottom: 1rem;
+        }
+        .flash-error {
+            background: #3a1b1b;
+            border: 1px solid var(--red);
+            color: var(--red);
+        }
+        .dim { color: var(--text-dim); }
+        .small { font-size: 0.85rem; }
+        .mono { font-family: "Cascadia Code", "Fira Code", "Consolas", monospace; }
+        .empty { text-align: center; padding: 2rem; color: var(--text-dim); }
+        .quota-bar {
+            background: var(--bg-input);
+            border-radius: var(--radius);
+            height: 8px;
+            margin-top: 0.5rem;
+            overflow: hidden;
+        }
+        .quota-bar-fill {
+            height: 100%;
+            background: var(--accent);
+            border-radius: var(--radius);
+        }
+        .quota-bar-fill.warn { background: var(--orange); }
+        .quota-bar-fill.full { background: var(--red); }
+        .alert-cv {
+            background: #3a2a1b;
+            border: 1px solid var(--orange);
+            color: var(--orange);
+            padding: 0.75rem 1rem;
+            border-radius: var(--radius);
+            margin-bottom: 1rem;
+        }
+        .alert-cv .mono { color: var(--text-dim); }
+        .badge-protege { background: #3a2a1b; color: var(--orange); border: 1px solid var(--orange); }
+        .checklist { list-style: none; margin: 0.5rem 0 0; }
+        .checklist li {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.5rem;
+            padding: 0.45rem 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .checklist input[type="checkbox"] {
+            width: 1rem;
+            height: 1rem;
+            margin-top: 0.3rem;
+            accent-color: var(--green);
+        }
+        .checklist .libelle { font-size: 0.9rem; }
+        .checklist li.fait .libelle { color: var(--green); }
+        .fiche-texte {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 0.75rem;
+            white-space: pre-wrap;
+            font-size: 0.85rem;
+        }
+        @media (max-width: 600px) {
+            nav { gap: 0.5rem; }
+            .container { padding: 1rem; }
+            .prospect-card .meta { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <nav>
+        <span class="brand">📋 Prospection Stage</span>
+        <a href="/">Tableau de bord</a>
+        <a href="/review">Revue ({{ review_count if review_count is defined else 0 }})</a>
+        <a href="/prospects">Prospects</a>
+        <a href="/health">Health</a>
+    </nav>
+    <div class="container">
+        {% block content %}{% endblock %}
+    </div>
+</body>
+</html>

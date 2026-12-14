@@ -1,0 +1,292 @@
+{% extends "base.html" %}
+{% block title %}{{ prospect.nom }} — fiche #{{ prospect.prospect_id }} — Prospection Stage{% endblock %}
+
+{% block content %}
+<p class="dim small"><a href="/prospects" style="color: var(--accent);">← Retour à la liste des prospects</a></p>
+
+{% set flash = request.query_params.get("flash") %}
+{% if flash %}
+<div class="flash">✓ {{ flash }}.</div>
+{% endif %}
+
+{# --- Alerte CV PDF obligatoire (chemin resolu comme dans mail/sender.py) --- #}
+{% if cv is defined and cv and not cv.ok %}
+<div class="alert-cv">
+    ⚠ <strong>CV PDF obligatoire manquant</strong> — {{ cv.message }}.
+    <div class="small dim">La convention et les envois restent bloques tant que le CV n est pas en place.</div>
+</div>
+{% endif %}
+
+<div class="prospect-card">
+    <div class="header">
+        <div>
+            <h2 style="margin-bottom: 0.25rem;">{{ prospect.nom }}</h2>
+            <span class="dim small">#{{ prospect.prospect_id }} · {{ prospect.ville or '—' }}{% if prospect.code_postal %} ({{ prospect.code_postal }}){% endif %}</span>
+        </div>
+        <span style="display: inline-flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            {% if protegee %}
+            <span class="statut-badge badge-protege" title="Compte protege (regle AGENTS.md) : lecture seule.">Compte protégé</span>
+            {% endif %}
+            {% if prospect.opt_out %}
+            <span class="statut-badge statut-BOUNCE" title="Le destinataire a demande a ne plus etre contacte.">Opt-out</span>
+            {% endif %}
+            <span class="statut-badge statut-{{ prospect.statut }}">{{ prospect.statut }}</span>
+        </span>
+    </div>
+
+    <div class="meta">
+        <div>
+            <div class="label">Raison sociale</div>
+            <div class="val">{{ prospect.nom }}</div>
+        </div>
+        <div>
+            <div class="label">SIRET</div>
+            <div class="val mono small">{{ prospect.siret or '—' }}</div>
+        </div>
+        <div>
+            <div class="label">Adresse</div>
+            <div class="val small">{{ prospect.adresse or '—' }}{% if prospect.code_postal or prospect.ville %} {{ prospect.code_postal }} {{ prospect.ville }}{% endif %}</div>
+        </div>
+        <div>
+            <div class="label">Téléphone</div>
+            <div class="val small">{{ prospect.telephone or '—' }}</div>
+        </div>
+        <div>
+            <div class="label">Site</div>
+            <div class="val small">{{ prospect.site_url or '—' }}</div>
+        </div>
+        <div>
+            <div class="label">Contact / tuteur</div>
+            <div class="val small">{{ prospect.nom_contact or '—' }}{% if prospect.fonction_contact %} <span class="dim">({{ prospect.fonction_contact }})</span>{% endif %}</div>
+        </div>
+        <div>
+            <div class="label">E-mail</div>
+            <div class="val small">{{ prospect.email_contact or '(aucun)' }}</div>
+        </div>
+        <div>
+            <div class="label">Score</div>
+            <div class="val">{{ prospect.score }}</div>
+        </div>
+        <div>
+            <div class="label">Besoin détecté</div>
+            <div class="val small">{{ prospect.besoin_detecte or '—' }}</div>
+        </div>
+        <div>
+            <div class="label">Source / modèle</div>
+            <div class="val small">{{ prospect.source or '—' }} · {{ prospect.model }}</div>
+        </div>
+        <div>
+            <div class="label">Qualifié le</div>
+            <div class="val small">{{ prospect.qualified_at[:16] if prospect.qualified_at else '—' }}</div>
+        </div>
+        <div>
+            <div class="label">Mis à jour</div>
+            <div class="val small">{{ prospect.updated_at[:16] if prospect.updated_at else '—' }}</div>
+        </div>
+    </div>
+
+    {% if prospect.note %}
+    <div>
+        <div class="label">Note</div>
+        <div class="val dim small">{{ prospect.note }}</div>
+    </div>
+    {% endif %}
+</div>
+
+{# --- Checklist des formalites (statuts de retour positif uniquement) --- #}
+<div class="prospect-card">
+    <div class="header">
+        <h2 style="margin-bottom: 0;">Formalités de stage</h2>
+        <span id="formalites-resultat" class="flash small" style="display: none;"></span>
+    </div>
+
+    {% if checklist_active %}
+    <p class="dim small">Checklist enregistrée dans <code class="mono">prospects.formalites_json</code> (statut
+        {{ prospect.statut }} — seul statut de retour positif de la machine à états
+        {% if statuts_formalites %}: {{ statuts_formalites|join(', ') }}{% endif %}).</p>
+    <ul class="checklist" id="checklist-formalites" data-endpoint="/prospects/{{ prospect.prospect_id }}/formalites">
+        {% for item in formalites %}
+        <li class="{% if item.coche %}fait{% endif %}">
+            <input type="checkbox"
+                   id="formalite-{{ item.id }}"
+                   data-id="{{ item.id }}"
+                   data-libelle="{{ item.libelle }}"
+                   {% if item.coche %}checked{% endif %}>
+            <label for="formalite-{{ item.id }}" class="libelle" style="margin: 0;">{{ item.libelle }}</label>
+        </li>
+        {% endfor %}
+    </ul>
+    <p class="dim small" style="margin-top: 0.75rem;">Chaque coche est enregistrée automatiquement (POST JSON, aucune transition de statut).</p>
+    {% else %}
+    <p class="empty">
+        Checklist indisponible pour le statut <strong>{{ prospect.statut }}</strong>
+        — elle n'est proposée que sur un statut de retour positif
+        ({% if statuts_formalites %}{{ statuts_formalites|join(', ') }}{% endif %})
+        {% if protegee %}et jamais sur un compte protégé (KORALIX / NIMBUS.FR){% endif %}.
+    </p>
+    {% endif %}
+</div>
+
+{# --- Fiche convention : copie presse-papier (JS inline, aucun fichier .js) --- #}
+<div class="prospect-card">
+    <h2>Fiche convention</h2>
+    <div class="meta">
+        <div>
+            <label for="date-debut">Date de début</label>
+            <input type="text" id="date-debut" placeholder="AAAA-MM-JJ (vide = à définir)">
+        </div>
+        <div>
+            <label for="date-fin">Date de fin</label>
+            <input type="text" id="date-fin" placeholder="AAAA-MM-JJ (vide = à définir)">
+        </div>
+        <div>
+            <div class="label">Volume horaire</div>
+            <div class="val">{{ volume_horaire }} (plafond légal 308 h)</div>
+        </div>
+    </div>
+
+    <pre id="fiche-apercu" class="fiche-texte"></pre>
+
+    <div class="btn-group">
+        <button type="button" id="btn-copier-fiche" class="btn btn-secondary"
+                data-prospect-id="{{ prospect.prospect_id }}"
+                data-raison="{{ prospect.nom }}"
+                data-siret="{{ prospect.siret }}"
+                data-adresse="{{ prospect.adresse }}"
+                data-cp="{{ prospect.code_postal }}"
+                data-ville="{{ prospect.ville }}"
+                data-tuteur="{{ prospect.nom_contact }}"
+                data-fonction="{{ prospect.fonction_contact }}"
+                data-email="{{ prospect.email_contact }}"
+                data-volume="{{ volume_horaire }}">
+            📋 Copier fiche convention
+        </button>
+        <span id="copie-resultat" class="flash small" style="display: none;"></span>
+    </div>
+</div>
+
+<script>
+(function () {
+    // -----------------------------------------------------------------------
+    // Checklist des formalites : POST JSON {items: [{id, libelle, coche}]}
+    // vers /prospects/{id}/formalites -> db.sauvegarder_formalites (cote serveur).
+    // -----------------------------------------------------------------------
+    const liste = document.getElementById("checklist-formalites");
+    const zoneFormalites = document.getElementById("formalites-resultat");
+
+    function afficher(zone, message, erreur) {
+        if (!zone) return;
+        zone.textContent = message;
+        if (erreur) { zone.classList.add("flash-error"); } else { zone.classList.remove("flash-error"); }
+        zone.style.display = "inline-block";
+    }
+
+    function payloadFormalites() {
+        const items = [];
+        liste.querySelectorAll("input[type=checkbox]").forEach(function (case_) {
+            items.push({
+                id: case_.dataset.id || "",
+                libelle: case_.dataset.libelle || "",
+                coche: !!case_.checked,
+            });
+        });
+        return {items: items};
+    }
+
+    async function enregistrerFormalites(case_) {
+        const parent = case_.closest("li");
+        if (parent) parent.classList.toggle("fait", case_.checked);
+        try {
+            const resp = await fetch(liste.dataset.endpoint, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify(payloadFormalites()),
+            });
+            if (!resp.ok) {
+                let message = "Erreur " + resp.status + " — formalités non enregistrées.";
+                try {
+                    const corps = await resp.json();
+                    if (corps && corps.detail) message = String(corps.detail);
+                } catch (e) { /* pas de detail JSON */ }
+                afficher(zoneFormalites, message, true);
+                return;
+            }
+            const data = await resp.json();
+            afficher(zoneFormalites, "Formalités enregistrées (" + (data.coches || 0) + "/" + (data.enregistres || 0) + " cochées).", false);
+        } catch (e) {
+            afficher(zoneFormalites, "Erreur réseau — formalités non enregistrées.", true);
+        }
+    }
+
+    if (liste) {
+        liste.querySelectorAll("input[type=checkbox]").forEach(function (case_) {
+            case_.addEventListener("change", function () { enregistrerFormalites(case_); });
+        });
+    }
+
+    // -----------------------------------------------------------------------
+    // Fiche convention : texte construit ici, copie via presse-papier.
+    // -----------------------------------------------------------------------
+    const bouton = document.getElementById("btn-copier-fiche");
+    const apercu = document.getElementById("fiche-apercu");
+    const zoneCopie = document.getElementById("copie-resultat");
+    if (!bouton || !apercu) return;
+
+    const d = bouton.dataset;
+    const champDebut = document.getElementById("date-debut");
+    const champFin = document.getElementById("date-fin");
+
+    function propre(valeur) { return (valeur || "").trim().replace(/\s+/g, " "); }
+
+    function construireFiche() {
+        const adresse = propre([d.adresse, d.cp, d.ville].filter(Boolean).join(" "));
+        const tuteur = propre(d.tuteur) + (propre(d.fonction) ? " (" + propre(d.fonction) + ")" : "");
+        return [
+            "FICHE CONVENTION DE STAGE — prospect #" + (d.prospectId || "—"),
+            "Raison sociale : " + (propre(d.raison) || "—"),
+            "SIRET : " + (propre(d.siret) || "—"),
+            "Adresse : " + (adresse || "—"),
+            "Tuteur / contact : " + (tuteur || "—"),
+            "E-mail tuteur : " + (propre(d.email) || "—"),
+            "Dates du stage : " + (propre(champDebut ? champDebut.value : "") || "à définir")
+                + " → " + (propre(champFin ? champFin.value : "") || "à définir"),
+            "Volume horaire : " + (propre(d.volume) || "210 h"),
+            "Gratification : facultative (cadre légal, plafond 308 h)",
+        ].join("\n");
+    }
+
+    function rendreApercu() { apercu.textContent = construireFiche(); }
+
+    function copier(texte) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            return navigator.clipboard.writeText(texte);
+        }
+        // Repli pour les navigateurs sans API presse-papier (contexte non securise).
+        const tampon = document.createElement("textarea");
+        tampon.value = texte;
+        tampon.setAttribute("readonly", "readonly");
+        tampon.style.position = "absolute";
+        tampon.style.left = "-9999px";
+        document.body.appendChild(tampon);
+        tampon.select();
+        let succes = false;
+        try { succes = document.execCommand("copy"); } catch (e) { succes = false; }
+        document.body.removeChild(tampon);
+        return succes ? Promise.resolve() : Promise.reject(new Error("copie impossible"));
+    }
+
+    bouton.addEventListener("click", function () {
+        rendreApercu();
+        copier(construireFiche()).then(function () {
+            afficher(zoneCopie, "Fiche convention copiée dans le presse-papier.", false);
+        }).catch(function () {
+            afficher(zoneCopie, "Copie impossible — sélectionner le texte ci-dessus.", true);
+        });
+    });
+
+    if (champDebut) champDebut.addEventListener("input", rendreApercu);
+    if (champFin) champFin.addEventListener("input", rendreApercu);
+    rendreApercu();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Prospects — Prospection Stage{% endblock %}
+
+{% block content %}
+<h1>Prospects</h1>
+
+{% if request.query_params.get("flash") %}
+<div class="flash">✓ {{ request.query_params.get("flash") }}.</div>
+{% endif %}
+
+{# --- Filtre par statut --- #}
+<form method="GET" action="/prospects" style="margin-bottom: 1rem;">
+    <label for="statut-filter">Filtrer par statut</label>
+    <select id="statut-filter" name="statut" onchange="this.form.submit()">
+        <option value="">Tous les statuts ({{ nb }})</option>
+        {% for s in statuts_valides %}
+        <option value="{{ s }}" {% if s == statut_filtre %}selected{% endif %}>{{ s }} ({{ counts[s] if counts is defined and s in counts else '' }})</option>
+        {% endfor %}
+    </select>
+</form>
+
+<p class="dim small">{{ nb }} prospect(s) affiché(s){% if statut_filtre %} — filtre : {{ statut_filtre }}{% endif %}.</p>
+
+{% if prospects %}
+<table>
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Entreprise</th>
+            <th>Ville</th>
+            <th>Email</th>
+            <th>Score</th>
+            <th>Statut</th>
+            <th>Note</th>
+            <th>Mis à jour</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for p in prospects %}
+        <tr>
+            <td class="mono">#{{ p.prospect_id }}</td>
+            <td>{{ p.nom }}</td>
+            <td class="dim">{{ p.ville }}</td>
+            <td class="dim small">{{ p.email_contact }}</td>
+            <td>{{ p.score }}</td>
+            <td><span class="statut-badge statut-{{ p.statut }}">{{ p.statut }}</span></td>
+            <td class="dim small" title="{{ p.note }}">{{ (p.note or '')[:40] }}</td>
+            <td class="dim small">{{ p.updated_at[:16] if p.updated_at else '—' }}</td>
+            <td>
+                {% if p.statut in ['ENVOYE', 'RELANCE'] %}
+                <form method="POST" action="/prospects/{{ p.prospect_id }}/reply" style="display: inline-flex; gap: 0.25rem;">
+                    <button type="submit" name="action" value="repondu" class="btn-primary" style="padding: 0.2rem 0.5rem; font-size: 0.8rem;" onclick="return confirm('Marquer ce prospect comme REPONDU ?');">REPONDU</button>
+                    <button type="submit" name="action" value="refuser" class="btn-danger" style="padding: 0.2rem 0.5rem; font-size: 0.8rem;" onclick="return confirm('Refuser ce prospect (→ REFUSE) ?');">REFUSER</button>
+                </form>
+                {% elif p.statut == 'QUALIFIE' %}
+                <a href="/review" class="btn-outline" style="padding: 0.2rem 0.5rem; font-size: 0.8rem;">Revue →</a>
+                {% else %}
+                <span class="dim small">—</span>
+                {% endif %}
+                <a href="/prospects/{{ p.prospect_id }}" class="btn-outline" style="padding: 0.2rem 0.5rem; font-size: 0.8rem;" title="Fiche détail : formalités + fiche convention">Détail →</a>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="empty">Aucun prospect à afficher.</p>
+{% endif %}
+
+{# --- Légende des transitions possibles --- #}
+{% if transitions %}
+<details style="margin-top: 1.5rem;">
+    <summary class="dim small" style="cursor: pointer;">Transitions autorisées (machine à états)</summary>
+    <div style="margin-top: 0.5rem;">
+    {% for source, cibles in transitions.items() %}
+    {% if cibles %}
+    <p class="small mono"><strong>{{ source }}</strong> → {{ cibles|join(', ') }}</p>
+    {% endif %}
+    {% endfor %}
+    </div>
+</details>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,58 @@
+[profil]
+intitule = "Stage developpement logiciel / web"
+formation = "BTS SIO 1ere annee"
+periode = "Mai-Juin 2027"
+duree_semaines = 6
+competences = ["C#", ".NET", "WPF", "SQL", "Python", "HTML", "CSS"]
+ville_base = "Dole"
+github_url = "https://github.com/alex-martin-dev"
+portfolio_url = ""
+
+[geographie]
+villes = ["Dole", "Dijon", "Besancon"]
+rayon_km = 50
+departements = ["25", "39", "21", "70", "90"]
+teletravail = true
+
+[sourcing]
+codes_naf = ["6201Z", "6202A", "6202B", "6203Z", "6209Z", "6311Z"]
+types_entreprise = ["SARL", "SAS", "EURL", "Societe par actions simplifiee"]
+sources = ["api_gouv", "bonne_alternance"]
+page_sleep_sec = 0.3
+max_par_source = 5000
+
+[crawl]
+pages_cibles = ["/", "/contact", "/mentions-legales", "/recrutement"]
+timeout_sec = 15
+concurrency = 3
+user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:125.0) Gecko/20100101 Firefox/125.0"
+respect_robots = true
+
+[llm]
+model_qualif = "Qwen3.8_Flash-3"
+model_relance = "Qwen3.8_Flash-3"
+temperature = 0.4
+max_tokens = 600
+max_input_tokens = 3500
+
+[envoi]
+smtp_host = "smtp.gmail.com"
+smtp_port = 587
+use_starttls = true
+delay_min_sec = 45
+delay_max_sec = 90
+pause_every = 10
+pause_duration_min = 15
+pause_duration_max = 30
+quota_journalier = 35
+# Fenetre optimale mardi-jeudi 8h-10h (jours ISO 1=lundi ... 7=dimanche)
+send_days = [2, 3, 4]
+send_hour_start = 8
+send_hour_end = 10
+cv_max_size_mb = 2
+
+[relance]
+delai_jours = 7
+max_relances = 2
+relance_min_days = 7
+relance_max_days = 10
