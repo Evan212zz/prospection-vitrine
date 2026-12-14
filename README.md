@@ -1,3 +1,7 @@
+Je suis étudiant en 1ʳᵉ année de BTS SIO (option SISR) et j’ai monté ce projet pour automatiser ma recherche de stage de fin d’année sans envoyer de spam.
+J’ai utilisé des agents IA (OpenCode + modèles locaux et cloud) pour générer une grande partie du code et des tests : mon rôle a été de découper le besoin, poser 
+les règles de sécurité (validation humaine avant envoi, filtres RGPD, machine à états) et vérifier que tout tourne proprement.
+
 # Prospection Stage — moteur de prospection B2B automatisé
 
 Projet personnel de vitrine (Alex Martin). Un moteur complet qui transforme des
